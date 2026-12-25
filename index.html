@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f766e" />
+  <title>دارایی‌بان | مدیریت سرمایه شخصی</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
+  <style>
+    :root {
+      --bg: #0b1220; --panel: #111827; --panel-2: #1e293b; --text: #f1f5f9;
+      --muted: #94a3b8; --border: #334155; --primary: #14b8a6; --pos: #22c55e; --neg: #ef4444;
+    }
+    html[data-theme="light"] {
+      --bg: #eef2f6; --panel: #ffffff; --panel-2: #f8fafc; --text: #0f172a;
+      --muted: #64748b; --border: #cbd5e1; --primary: #0f766e; --pos: #15803d; --neg: #b91c1c;
+    }
+    * { box-sizing: border-box; font-family: Tahoma, "Vazirmatn", system-ui, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); direction: rtl; }
+    .container { max-width: 1240px; margin: 0 auto; padding: 12px; }
+    .topbar {
+      position: sticky; top: 0; z-index: 20; background: var(--panel);
+      border-bottom: 1px solid var(--border); padding: 10px 14px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .brand strong { font-size: 1.05rem; display: block; }
+    .brand small { color: var(--muted); font-size: 0.75rem; }
+    .actions { display: flex; flex-wrap: wrap; gap: 6px; }
+    .btn { padding: 7px 12px; border-radius: 8px; border: 1px solid var(--border); cursor: pointer; font-size: 0.82rem; background: var(--panel-2); color: var(--text); }
+    .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .btn-outline { background: transparent; color: var(--primary); border-color: var(--primary); }
+    .btn-danger { background: var(--neg); color: #fff; border-color: var(--neg); }
+    .btn-sm { padding: 4px 8px; font-size: 0.76rem; }
+
+    .sheet-tabs { display: flex; gap: 6px; overflow-x: auto; border-bottom: 2px solid var(--border); padding-bottom: 6px; }
+    .sheet-tab {
+      padding: 8px 13px; border: 1px solid var(--border); border-bottom: none;
+      border-radius: 10px 10px 0 0; background: var(--panel-2); color: var(--muted);
+      cursor: pointer; white-space: nowrap; font-weight: 600; font-size: 0.84rem;
+    }
+    .sheet-tab.active { background: var(--panel); color: var(--primary); border-color: var(--primary); }
+    .status-line { font-size: 0.78rem; color: var(--muted); padding: 8px 2px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
+    .sheet { display: none; }
+    .sheet.active { display: block; }
+
+    .quick-bar {
+      display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+      background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 10px;
+    }
+    .quick-bar strong { font-size: 0.82rem; color: var(--primary); }
+    .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
+    .panel h2, .panel h3 { margin: 0 0 10px; font-size: 0.98rem; }
+    .sheet-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin: 14px 0 8px; }
+    .sheet-header h2 { margin: 0; font-size: 0.98rem; }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 12px; }
+    .grid-pnl { display: grid; grid-template-columns: 2fr 1fr; gap: 12px; align-items: start; }
+    @media (max-width: 900px) { .grid-pnl { grid-template-columns: 1fr; } }
+    .stack { display: grid; gap: 9px; }
+    .stack label { display: grid; gap: 4px; font-size: 0.8rem; color: var(--muted); }
+    .date-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+    input, select {
+      padding: 8px 10px; border-radius: 7px; border: 1px solid var(--border);
+      background: var(--panel-2); color: var(--text); font-size: 0.84rem;
+    }
+    .inline-input { width: 150px; padding: 4px 7px; }
+
+    .kpi-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 10px; }
+    .kpi { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+    .kpi small { color: var(--muted); display: block; font-size: 0.76rem; }
+    .kpi strong { font-size: 1.02rem; }
+
+    .table-wrap { overflow-x: auto; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; }
+    .sheet-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; white-space: nowrap; }
+    .sheet-table th, .sheet-table td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: right; }
+    .sheet-table th { background: var(--panel-2); color: var(--muted); font-weight: 600; }
+    .sheet-table tbody tr.clickable:hover { background: var(--panel-2); cursor: pointer; }
+    .sheet-table tbody tr.selected { outline: 2px solid var(--primary); }
+
+    .filter-bar { display: flex; gap: 6px; flex-wrap: wrap; }
+    .chip { padding: 5px 10px; border-radius: 999px; border: 1px solid var(--border); background: var(--panel-2); color: var(--text); cursor: pointer; font-size: 0.78rem; }
+    .chip.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .chart-box { position: relative; height: 265px; }
+    .pos { color: var(--pos); font-weight: 700; }
+    .neg { color: var(--neg); font-weight: 700; }
+    .muted { color: var(--muted); font-size: 0.78rem; }
+    .msg { font-size: 0.82rem; color: var(--primary); min-height: 1.2em; margin: 4px 0 0; }
+    .mt-lg { margin-top: 14px; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <strong>دارایی‌بان (نسخه شخصی بدون سرور)</strong>
+      <small>ذخیره امن روی حافظه گوشی/مرورگر + قیمت والکس</small>
+    </div>
+    <div class="actions">
+      <button id="refreshBtn" class="btn btn-primary">به‌روزرسانی والکس</button>
+      <button id="exportBtn" class="btn btn-outline">بکاپ JSON</button>
+      <button id="importBtn" class="btn btn-outline">بازیابی JSON</button>
+      <input type="file" id="importFile" accept="application/json" hidden />
+      <button id="themeBtn" class="btn">تم</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <nav class="sheet-tabs" role="tablist">
+      <button class="sheet-tab active" data-sheet="sheet-prices">۱. بازار و قیمت‌ها</button>
+      <button class="sheet-tab" data-sheet="sheet-entry">۲. ثبت جدید</button>
+      <button class="sheet-tab" data-sheet="sheet-dashboard">۳. داشبورد</button>
+      <button class="sheet-tab" data-sheet="sheet-pnl">۴. سود و زیان دارایی‌ها</button>
+    </nav>
+
+    <div class="status-line">
+      <span id="statusText">وضعیت: آماده</span>
+      <span id="lastUpdateText">آخرین به‌روزرسانی: —</span>
+    </div>
+
+    <!-- شیت ۱ -->
+    <section id="sheet-prices" class="sheet active">
+      <div class="quick-bar">
+        <strong>افزودن سریع قیمت دستی:</strong>
+        <select id="quickCategory">
+          <option value="gold_coin">طلا و سکه</option>
+          <option value="fiat">ارز فیات</option>
+          <option value="crypto">ارز دیجیتال (ناموجود در والکس)</option>
+        </select>
+        <select id="quickAsset"></select>
+        <input type="number" step="any" min="1" id="quickPrice" placeholder="قیمت (تومان)" style="width:170px;" />
+        <button id="quickSaveBtn" class="btn btn-primary btn-sm">ثبت در شیت</button>
+      </div>
+
+      <div class="sheet-header">
+        <h2>ارزهای دیجیتال (والکس + دستی برای X)</h2>
+        <span class="muted">در صورت قطع اتصال، آخرین قیمت کش‌شده با برچسب «قدیمی» نمایش داده می‌شود</span>
+      </div>
+      <div class="table-wrap">
+        <table class="sheet-table">
+          <thead>
+            <tr><th>نماد</th><th>نام</th><th>واحد</th><th>قیمت تومانی</th><th>قیمت تتری</th><th>وضعیت</th><th>منبع</th></tr>
+          </thead>
+          <tbody id="cryptoBody"></tbody>
+        </table>
+      </div>
+
+      <div class="sheet-header">
+        <h2>طلا، سکه (تفکیک قبل/بعد ۱۳۸۶) و فیات</h2>
+        <span class="muted">فقط قیمت را وارد کن و ذخیره بزن</span>
+      </div>
+      <div class="table-wrap">
+        <table class="sheet-table">
+          <thead>
+            <tr><th>دارایی</th><th>دوره / تفکیک</th><th>واحد</th><th>قیمت فعلی (تومان)</th><th>عملیات</th></tr>
+          </thead>
+          <tbody id="manualBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- شیت ۲ -->
+    <section id="sheet-entry" class="sheet">
+      <div class="grid-2">
+        <div class="panel">
+          <h2>ثبت تراکنش خرید / فروش</h2>
+          <form id="txForm" class="stack">
+            <label>دسته دارایی
+              <select id="txCategory">
+                <option value="crypto">ارز دیجیتال</option>
+                <option value="gold_coin">طلا و سکه</option>
+                <option value="fiat">ارز فیات</option>
+              </select>
+            </label>
+            <label>انتخاب دارایی
+              <select id="txAsset"></select>
+            </label>
+            <label>نوع تراکنش
+              <select id="txType">
+                <option value="buy">خرید</option>
+                <option value="sell">فروش</option>
+              </select>
+            </label>
+            <label>مقدار (<span id="txUnitLabel">واحد</span>)
+              <input type="number" step="any" min="0" id="txQty" required placeholder="مثلاً 0.5 یا 2" />
+            </label>
+            <label>قیمت هر واحد (تومان - اختیاری)
+              <input type="number" step="any" min="0" id="txPrice" placeholder="خالی بگذارید اگر فقط ارزش روز می‌خواهید" />
+            </label>
+            <label>کارمزد (تومان)
+              <input type="number" step="any" min="0" id="txFee" value="0" />
+            </label>
+            <div class="date-row">
+              <label>سال
+                <select id="txYear">
+                  <option value="">اختیاری</option>
+                  <option value="1405">1405 / 2026</option>
+                  <option value="1404">1404 / 2025</option>
+                  <option value="1403">1403 / 2024</option>
+                </select>
+              </label>
+              <label>ماه
+                <select id="txMonth">
+                  <option value="">—</option>
+                  <option value="01">فروردین</option><option value="02">اردیبهشت</option><option value="03">خرداد</option>
+                  <option value="04">تیر</option><option value="05">مرداد</option><option value="06">شهریور</option>
+                  <option value="07">مهر</option><option value="08">آبان</option><option value="09">آذر</option>
+                  <option value="10">دی</option><option value="11">بهمن</option><option value="12">اسفند</option>
+                </select>
+              </label>
+            </div>
+            <input type="text" id="txNote" placeholder="توضیح (اختیاری)" />
+            <button type="submit" class="btn btn-primary">ثبت تراکنش</button>
+          </form>
+          <p id="txMsg" class="msg"></p>
+        </div>
+
+        <div class="panel">
+          <h2>تاریخچه تراکنش‌ها</h2>
+          <div class="table-wrap">
+            <table class="sheet-table">
+              <thead>
+                <tr><th>دارایی</th><th>نوع</th><th>مقدار</th><th>قیمت واحد</th><th>کارمزد</th><th>حذف</th></tr>
+              </thead>
+              <tbody id="txBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- شیت ۳ -->
+    <section id="sheet-dashboard" class="sheet">
+      <div class="kpi-strip">
+        <div class="kpi"><small>ارزش کل</small><strong id="kpiTotal">—</strong></div>
+        <div class="kpi"><small>بهای تمام‌شده</small><strong id="kpiCost">—</strong></div>
+        <div class="kpi"><small>سود / زیان</small><strong id="kpiPnl">—</strong></div>
+        <div class="kpi"><small>بازدهی</small><strong id="kpiPct">—</strong></div>
+        <div class="kpi"><small>طلا و سکه</small><strong id="kpiGold">—</strong></div>
+        <div class="kpi"><small>ارز دیجیتال</small><strong id="kpiCrypto">—</strong></div>
+      </div>
+      <div class="grid-2 mt-lg">
+        <div class="panel">
+          <h3>ترکیب سبد</h3>
+          <div class="chart-box"><canvas id="allocChart"></canvas></div>
+        </div>
+        <div class="panel">
+          <h3>ارزش روز در برابر بهای تمام‌شده</h3>
+          <div class="chart-box"><canvas id="compChart"></canvas></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- شیت ۴ -->
+    <section id="sheet-pnl" class="sheet">
+      <div class="sheet-header">
+        <h2>تحلیل سود و زیان تک‌تک دارایی‌ها</h2>
+        <div class="filter-bar">
+          <button class="chip active" data-filter="all">همه</button>
+          <button class="chip" data-filter="gold_coin">طلا و سکه</button>
+          <button class="chip" data-filter="crypto">ارز دیجیتال</button>
+          <button class="chip" data-filter="fiat">فیات</button>
+        </div>
+      </div>
+      <div class="grid-pnl">
+        <div class="table-wrap">
+          <table class="sheet-table">
+            <thead>
+              <tr><th>دارایی</th><th>موجودی</th><th>قیمت روز</th><th>ارزش روز</th><th>سود/زیان</th><th>درصد</th><th>سهم</th></tr>
+            </thead>
+            <tbody id="pnlBody"></tbody>
+          </table>
+        </div>
+        <aside id="detailBox" class="panel">
+          <h3>جزئیات دارایی</h3>
+          <p class="muted">روی هر دارایی کلیک کن تا سود و زیان و خریدهایش را ببینی.</p>
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const STORAGE_KEY = "darayiban_personal_v1";
+    const WALLEX_URL = "https://api.wallex.ir/v1/markets";
+
+    const CATALOG = {
+      gold_coin: [
+        { code: "emami_post_1386", title: "سکه امامی", era: "۱۳۸۶ به بعد", unit: "عدد" },
+        { code: "bahar_pre_1386", title: "سکه بهار آزادی طرح قدیم", era: "قبل از ۱۳۸۶", unit: "عدد" },
+        { code: "nim_post_1386", title: "نیم‌سکه", era: "۱۳۸۶ به بعد", unit: "عدد" },
+        { code: "nim_pre_1386", title: "نیم‌سکه قدیم", era: "قبل از ۱۳۸۶", unit: "عدد" },
+        { code: "rob_post_1386", title: "ربع‌سکه", era: "۱۳۸۶ به بعد", unit: "عدد" },
+        { code: "rob_pre_1386", title: "ربع‌سکه قدیم", era: "قبل از ۱۳۸۶", unit: "عدد" },
+        { code: "gerami", title: "سکه گرمی", era: "—", unit: "عدد" },
+        { code: "gold_18k", title: "طلای ۱۸ عیار", era: "—", unit: "گرم" },
+        { code: "gold_24k", title: "طلای ۲۴ عیار", era: "—", unit: "گرم" },
+        { code: "gold_mesghal", title: "مثقال طلا", era: "—", unit: "مثقال" },
+      ],
+      fiat: [
+        { code: "usd", title: "دلار آمریکا", era: "—", unit: "دلار" },
+        { code: "eur", title: "یورو", era: "—", unit: "یورو" },
+        { code: "aed", title: "درهم امارات", era: "—", unit: "درهم" },
+      ],
+      crypto: [
+        { code: "BTC", title: "بیت‌کوین", era: "—", unit: "واحد" },
+        { code: "TRX", title: "ترون", era: "—", unit: "واحد" },
+        { code: "DOGE", title: "دوج‌کوین", era: "—", unit: "واحد" },
+        { code: "POL", title: "پالیگان", era: "—", unit: "واحد" },
+        { code: "WLD", title: "ورلدکوین", era: "—", unit: "واحد" },
+        { code: "RENDER", title: "رندر", era: "—", unit: "واحد" },
+        { code: "DOT", title: "پولکادات", era: "—", unit: "واحد" },
+        { code: "X", title: "ایکس امپایر", era: "—", unit: "واحد" },
+        { code: "SOL", title: "سولانا", era: "—", unit: "واحد" },
+        { code: "HBAR", title: "هدرا", era: "—", unit: "واحد" },
+        { code: "ADA", title: "کاردانو", era: "—", unit: "واحد" },
+        { code: "ETH", title: "اتریوم", era: "—", unit: "واحد" },
+        { code: "LINK", title: "چین‌لینک", era: "—", unit: "واحد" },
+        { code: "USDT", title: "تتر", era: "—", unit: "واحد" },
+      ],
+    };
+
+    const $ = (id) => document.getElementById(id);
+    const fmtToman = (v) => (v === null || v === undefined || Number.isNaN(Number(v))) ? "—" : Number(v).toLocaleString("fa-IR", { maximumFractionDigits: 0 }) + " تومان";
+    const fmtNum = (v) => (v === null || v === undefined || Number.isNaN(Number(v))) ? "—" : Number(v).toLocaleString("fa-IR", { maximumFractionDigits: 8 });
+
+    function loadState() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+        return {
+          manualPrices: raw.manualPrices || {},
+          transactions: raw.transactions || [],
+          wallexCache: raw.wallexCache || {},
+          lastUpdate: raw.lastUpdate || null,
+        };
+      } catch {
+        return { manualPrices: {}, transactions: [], wallexCache: {}, lastUpdate: null };
+      }
+    }
+
+    let state = loadState();
+    let activeFilter = "all";
+    let selectedCode = null;
+    let allocChart = null, compChart = null;
+    let wallexLiveOk = false;
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function unitOf(code) {
+      const up = String(code).toUpperCase();
+      for (const list of Object.values(CATALOG)) {
+        const found = list.find((x) => x.code.toUpperCase() === up);
+        if (found) return found.unit;
+      }
+      return "واحد";
+    }
+
+    function populateSelects() {
+      const qCat = $("quickCategory").value;
+      const qList = qCat === "crypto" ? CATALOG.crypto.filter((x) => x.code === "X") : CATALOG[qCat];
+      $("quickAsset").innerHTML = qList.map((x) => `<option value="${x.code}">${x.title} (${x.unit})</option>`).join("");
+
+      const tCat = $("txCategory").value;
+      const tList = CATALOG[tCat] || [];
+      $("txAsset").innerHTML = tList.map((x) => `<option value="${x.code}">${x.title} (${x.unit})</option>`).join("");
+      $("txUnitLabel").textContent = tList[0]?.unit || "واحد";
+    }
+
+    async function fetchWallex(force = false) {
+      $("statusText").textContent = "وضعیت: در حال دریافت قیمت از والکس...";
+      try {
+        const res = await fetch(WALLEX_URL, { cache: "no-store" });
+        const json = await res.json();
+        const symbols = json?.result?.symbols || {};
+        const nextCache = {};
+        for (const c of CATALOG.crypto) {
+          if (c.code === "X") continue;
+          const tmn = symbols[`${c.code}TMN`]?.stats?.lastPrice;
+          const usdt = symbols[`${c.code}USDT`]?.stats?.lastPrice;
+          if (tmn || usdt) {
+            nextCache[c.code] = {
+              toman: tmn ? Number(tmn) : null,
+              usdt: usdt ? Number(usdt) : null,
+            };
+          }
+        }
+        state.wallexCache = nextCache;
+        state.lastUpdate = new Date().toLocaleString("fa-IR");
+        wallexLiveOk = true;
+        saveState();
+        $("statusText").textContent = "وضعیت: قیمت‌های والکس لحظه‌ای است.";
+      } catch {
+        wallexLiveOk = false;
+        $("statusText").textContent = "وضعیت: عدم دسترسی به والکس (نمایش قیمت‌های قبلی/قدیمی).";
+      }
+      renderAll();
+    }
+
+    function computePortfolio() {
+      const grouped = {};
+      for (const tx of state.transactions) {
+        const code = String(tx.asset_code).toUpperCase();
+        grouped[code] = grouped[code] || [];
+        grouped[code].push(tx);
+      }
+
+      const positions = [];
+      let totalVal = 0, totalCost = 0, totalRealized = 0, goldVal = 0, cryptoVal = 0, fiatVal = 0;
+
+      for (const [code, txs] of Object.entries(grouped)) {
+        let qty = 0, cost = 0, realized = 0, missingCost = false;
+        const cat = txs[0].category;
+        const title = txs[0].asset_title_fa;
+
+        for (const t of txs) {
+          const q = Number(t.quantity || 0);
+          const fee = Number(t.fee_toman || 0);
+          const hasPrice = t.unit_price_toman !== null && t.unit_price_toman !== undefined && t.unit_price_toman !== "";
+          const amount = hasPrice ? q * Number(t.unit_price_toman) : null;
+
+          if (t.tx_type === "buy") {
+            qty += q;
+            if (amount !== null) cost += amount + fee;
+            else missingCost = true;
+          } else {
+            const avg = (!missingCost && qty > 0) ? (cost / qty) : null;
+            const soldQty = Math.min(q, qty);
+            qty = Math.max(0, qty - q);
+            if (avg !== null && amount !== null) {
+              const soldCost = avg * soldQty;
+              cost = Math.max(0, cost - soldCost);
+              realized += (amount - fee) - soldCost;
+            }
+          }
+        }
+
+        let unitPrice = null, source = "ناموجود", status = "ناموجود";
+        const manual = state.manualPrices[code.toLowerCase()];
+        const w = state.wallexCache[code];
+
+        if (manual !== undefined && manual !== null && Number(manual.price_toman) > 0) {
+          unitPrice = Number(manual.price_toman);
+          source = "دستی";
+          status = "ثبت‌شده";
+        } else if (w && w.toman !== null) {
+          unitPrice = Number(w.toman);
+          source = "والکس";
+          status = wallexLiveOk ? "لحظه‌ای" : "قدیمی";
+        }
+
+        const val = unitPrice !== null ? qty * unitPrice : null;
+        if (val !== null) {
+          totalVal += val;
+          if (cat === "gold_coin") goldVal += val;
+          else if (cat === "crypto") cryptoVal += val;
+          else fiatVal += val;
+        }
+        if (!missingCost && qty > 0) totalCost += cost;
+        totalRealized += realized;
+
+        const unreal = (val !== null && !missingCost && qty > 0) ? (val - cost) : null;
+        const pct = (unreal !== null && cost > 0) ? (unreal / cost) * 100 : null;
+
+        positions.push({ code, title, cat, qty, unitPrice, source, status, val, cost: missingCost ? null : cost, unreal, pct, realized });
+      }
+
+      for (const p of positions) {
+        p.share = (p.val !== null && totalVal > 0) ? (p.val / totalVal) * 100 : null;
+      }
+
+      const totalUnreal = totalVal - totalCost;
+      const totalPct = totalCost > 0 ? (totalUnreal / totalCost) * 100 : null;
+      return { totalVal, totalCost, totalUnreal, totalPct, totalRealized, goldVal, cryptoVal, fiatVal, positions };
+    }
+
+    function renderAll() {
+      $("lastUpdateText").textContent = "آخرین به‌روزرسانی: " + (state.lastUpdate || "—");
+
+      // Sheet 1: Crypto + X
+      const cryptoRows = CATALOG.crypto.map((c) => {
+        if (c.code === "X") {
+          const m = state.manualPrices["x"];
+          return `<tr>
+            <td><b>X</b></td><td>${c.title}</td><td>${c.unit}</td>
+            <td><input class="inline-input" id="m_x" type="number" placeholder="دستی وارد کنید" value="${m ? m.price_toman : ""}" /></td>
+            <td>—</td><td>${m ? "دستی" : "ناموجود"}</td>
+            <td><button class="btn btn-outline btn-sm" onclick="saveManual('x','ایکس امپایر','—','m_x')">ذخیره</button></td>
+          </tr>`;
+        }
+        const w = state.wallexCache[c.code];
+        return `<tr>
+          <td><b>${c.code}</b></td><td>${c.title}</td><td>${c.unit}</td>
+          <td>${w?.toman ? fmtToman(w.toman) : "—"}</td>
+          <td>${w?.usdt ? Number(w.usdt).toLocaleString("en-US") + " USDT" : "—"}</td>
+          <td>${w ? (wallexLiveOk ? "لحظه‌ای" : "قدیمی") : "ناموجود"}</td>
+          <td>والکس</td>
+        </tr>`;
+      }).join("");
+      $("cryptoBody").innerHTML = cryptoRows;
+
+      // Sheet 1: Gold/Coin + Fiat
+      const preset = [...CATALOG.gold_coin, ...CATALOG.fiat];
+      $("manualBody").innerHTML = preset.map((item) => {
+        const m = state.manualPrices[item.code.toLowerCase()];
+        const id = `m_${item.code}`;
+        return `<tr>
+          <td><b>${item.title}</b></td><td>${item.era}</td><td>${item.unit}</td>
+          <td><input class="inline-input" id="${id}" type="number" placeholder="خالی (دستی)" value="${m ? m.price_toman : ""}" /></td>
+          <td>
+            <button class="btn btn-outline btn-sm" onclick="saveManual('${item.code}','${item.title}','${item.era}','${id}')">ذخیره</button>
+            ${m ? `<button class="btn btn-danger btn-sm" onclick="delManual('${item.code}')">پاک</button>` : ""}
+          </td>
+        </tr>`;
+      }).join("");
+
+      // Sheet 2: Transactions
+      $("txBody").innerHTML = state.transactions.slice().reverse().map((t, revIdx) => {
+        const realIdx = state.transactions.length - 1 - revIdx;
+        return `<tr>
+          <td>${t.asset_title_fa} (${t.asset_code})</td>
+          <td>${t.tx_type === "buy" ? "خرید" : "فروش"}</td>
+          <td>${fmtNum(t.quantity)}</td>
+          <td>${fmtToman(t.unit_price_toman)}</td>
+          <td>${fmtToman(t.fee_toman)}</td>
+          <td><button class="btn btn-danger btn-sm" onclick="delTx(${realIdx})">حذف</button></td>
+        </tr>`;
+      }).join("") || `<tr><td colspan="6">تراکنشی ثبت نشده است.</td></tr>`;
+
+      // Sheet 3 & 4
+      const p = computePortfolio();
+      $("kpiTotal").textContent = fmtToman(p.totalVal);
+      $("kpiCost").textContent = fmtToman(p.totalCost);
+      $("kpiGold").textContent = fmtToman(p.goldVal);
+      $("kpiCrypto").textContent = fmtToman(p.cryptoVal);
+      $("kpiPnl").textContent = fmtToman(p.totalUnreal);
+      $("kpiPnl").className = p.totalUnreal >= 0 ? "pos" : "neg";
+      $("kpiPct").textContent = p.totalPct !== null ? p.totalPct.toFixed(2) + "%" : "—";
+      $("kpiPct").className = (p.totalPct || 0) >= 0 ? "pos" : "neg";
+
+      const filtered = p.positions.filter((x) => activeFilter === "all" || x.cat === activeFilter);
+      $("pnlBody").innerHTML = filtered.map((x) => {
+        const cls = x.unreal === null ? "" : (x.unreal >= 0 ? "pos" : "neg");
+        return `<tr class="clickable ${selectedCode === x.code ? "selected" : ""}" onclick="showDetail('${x.code}')">
+          <td><b>${x.title}</b></td><td>${fmtNum(x.qty)} ${unitOf(x.code)}</td>
+          <td>${fmtToman(x.unitPrice)}</td><td>${fmtToman(x.val)}</td>
+          <td class="${cls}">${fmtToman(x.unreal)}</td>
+          <td class="${cls}">${x.pct !== null ? x.pct.toFixed(2) + "%" : "—"}</td>
+          <td>${x.share !== null ? x.share.toFixed(1) + "%" : "—"}</td>
+        </tr>`;
+      }).join("") || `<tr><td colspan="7">دارایی در این دسته ثبت نشده است.</td></tr>`;
+
+      if (selectedCode) showDetail(selectedCode);
+      if ($("sheet-dashboard").classList.contains("active")) renderCharts(p);
+    }
+
+    function renderCharts(p) {
+      const priced = p.positions.filter((x) => x.val && x.val > 0);
+      const labels = priced.map((x) => x.title);
+      const vals = priced.map((x) => x.val);
+      const costs = priced.map((x) => x.cost || 0);
+      if (allocChart) allocChart.destroy();
+      if (compChart) compChart.destroy();
+      if (!labels.length || typeof Chart === "undefined") return;
+      allocChart = new Chart($("allocChart"), { type: "doughnut", data: { labels, datasets: [{ data: vals, backgroundColor: ["#14b8a6", "#f59e0b", "#3b82f6", "#8b5cf6", "#ef4444", "#22c55e"] }] }, options: { responsive: true, maintainAspectRatio: false } });
+      compChart = new Chart($("compChart"), { type: "bar", data: { labels, datasets: [{ label: "ارزش روز", data: vals, backgroundColor: "#14b8a6" }, { label: "بهای تمام‌شده", data: costs, backgroundColor: "#64748b" }] }, options: { responsive: true, maintainAspectRatio: false } });
+    }
+
+    window.showDetail = (code) => {
+      selectedCode = code;
+      const p = computePortfolio();
+      const x = p.positions.find((i) => i.code === code);
+      if (!x) return;
+      const txs = state.transactions.filter((t) => String(t.asset_code).toUpperCase() === code);
+      const cls = x.unreal === null ? "" : (x.unreal >= 0 ? "pos" : "neg");
+      $("detailBox").innerHTML = `
+        <h3>${x.title} (${x.code})</h3>
+        <p>موجودی: <b>${fmtNum(x.qty)} ${unitOf(x.code)}</b></p>
+        <p>قیمت روز: <b>${fmtToman(x.unitPrice)}</b> (${x.source})</p>
+        <p>ارزش روز: <b>${fmtToman(x.val)}</b></p>
+        <p>بهای تمام‌شده: <b>${fmtToman(x.cost)}</b></p>
+        <p>سود/زیان: <b class="${cls}">${fmtToman(x.unreal)}</b> (${x.pct !== null ? x.pct.toFixed(2) + "%" : "—"})</p>
+        <hr /><h4>تراکنش‌ها (${txs.length})</h4>
+        ${txs.map((t) => `<div class="muted">${t.tx_type === "buy" ? "خرید" : "فروش"}: ${fmtNum(t.quantity)} @ ${fmtToman(t.unit_price_toman)}</div>`).join("") || "—"}
+      `;
+      renderAll();
+    };
+
+    window.saveManual = (code, title, era, inputId) => {
+      const val = $(inputId).value;
+      if (!val || Number(val) <= 0) return alert("قیمت معتبر وارد کنید.");
+      state.manualPrices[code.toLowerCase()] = { title_fa: title, era, price_toman: Number(val) };
+      saveState(); renderAll();
+    };
+    window.delManual = (code) => { delete state.manualPrices[code.toLowerCase()]; saveState(); renderAll(); };
+    window.delTx = (idx) => { state.transactions.splice(idx, 1); saveState(); renderAll(); };
+
+    $("quickCategory").addEventListener("change", populateSelects);
+    $("txCategory").addEventListener("change", populateSelects);
+    $("txAsset").addEventListener("change", () => { $("txUnitLabel").textContent = unitOf($("txAsset").value); });
+
+    $("quickSaveBtn").addEventListener("click", () => {
+      const cat = $("quickCategory").value;
+      const code = $("quickAsset").value;
+      const price = $("quickPrice").value;
+      if (!price || Number(price) <= 0) return alert("قیمت معتبر وارد کنید.");
+      const item = (CATALOG[cat] || []).find((x) => x.code === code);
+      state.manualPrices[code.toLowerCase()] = { title_fa: item?.title || code, era: item?.era || "—", price_toman: Number(price) };
+      $("quickPrice").value = "";
+      saveState(); renderAll();
+    });
+
+    $("txForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const cat = $("txCategory").value;
+      const code = $("txAsset").value;
+      const item = (CATALOG[cat] || []).find((x) => x.code === code);
+      const priceRaw = $("txPrice").value;
+      state.transactions.push({
+        category: cat,
+        asset_code: code.toUpperCase(),
+        asset_title_fa: item?.title || code,
+        tx_type: $("txType").value,
+        quantity: Number($("txQty").value),
+        unit_price_toman: priceRaw === "" ? null : Number(priceRaw),
+        fee_toman: Number($("txFee").value || 0),
+        period: `${$("txYear").value || ""}/${$("txMonth").value || ""}`,
+        notes: $("txNote").value || "",
+      });
+      saveState();
+      $("txMsg").textContent = "ثبت شد.";
+      $("txForm").reset(); $("txFee").value = "0"; populateSelects();
+      renderAll();
+    });
+
+    document.querySelectorAll(".sheet-tab").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".sheet-tab").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll(".sheet").forEach((s) => s.classList.remove("active"));
+        btn.classList.add("active"); $(btn.dataset.sheet).classList.add("active");
+        if (btn.dataset.sheet === "sheet-dashboard") renderCharts(computePortfolio());
+      });
+    });
+
+    document.querySelectorAll("[data-filter]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("[data-filter]").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active"); activeFilter = btn.dataset.filter; renderAll();
+      });
+    });
+
+    $("themeBtn").addEventListener("click", () => {
+      const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+      document.documentElement.setAttribute("data-theme", next);
+      localStorage.setItem("darayiban_theme", next);
+    });
+
+    $("refreshBtn").addEventListener("click", () => fetchWallex(true));
+
+    $("exportBtn").addEventListener("click", () => {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "darayiban-backup.json";
+      a.click();
+    });
+
+    $("importBtn").addEventListener("click", () => $("importFile").click());
+    $("importFile").addEventListener("change", async (e) => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      try {
+        const parsed = JSON.parse(await f.text());
+        state = {
+          manualPrices: parsed.manualPrices || {},
+          transactions: parsed.transactions || [],
+          wallexCache: parsed.wallexCache || state.wallexCache || {},
+          lastUpdate: parsed.lastUpdate || state.lastUpdate || null,
+        };
+        saveState(); renderAll();
+        alert("بکاپ با موفقیت بازیابی شد.");
+      } catch { alert("فایل JSON معتبر نیست."); }
+    });
+
+    const savedTheme = localStorage.getItem("darayiban_theme");
+    if (savedTheme) document.documentElement.setAttribute("data-theme", savedTheme);
+
+    populateSelects();
+    renderAll();
+    fetchWallex(false);
+  </script>
+</body>
+</html>
